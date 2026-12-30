@@ -1,9 +1,12 @@
 package dev.kavindu.link_short.controller;
 
+import dev.kavindu.link_short.dto.LoginRequest;
+import dev.kavindu.link_short.dto.LoginResponse;
 import dev.kavindu.link_short.dto.MessageResponse;
 import dev.kavindu.link_short.dto.RegisterRequest;
 import dev.kavindu.link_short.dto.RegisterResponse;
 import dev.kavindu.link_short.entity.User;
+import dev.kavindu.link_short.service.JwtService;
 import dev.kavindu.link_short.service.UserService;
 import dev.kavindu.link_short.service.VerificationTokenService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,6 +36,7 @@ public class AuthController {
 
     private final UserService userService;
     private final VerificationTokenService verificationTokenService;
+    private final JwtService jwtService;
 
     @Operation(
             summary = "Register a new user",
@@ -77,6 +81,30 @@ public class AuthController {
             @RequestParam String token) {
         verificationTokenService.verifyToken(token);
         return ResponseEntity.ok(new MessageResponse("Email verified successfully"));
+    }
+
+    @Operation(
+            summary = "Log in and receive a JWT",
+            description = "Authenticates a verified user with email and password and returns a JWT access token."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Login successful",
+                    content = @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = LoginResponse.class)
+                    )
+            ),
+            @ApiResponse(responseCode = "400", description = "Invalid request body or validation failed"),
+            @ApiResponse(responseCode = "401", description = "Invalid email or password"),
+            @ApiResponse(responseCode = "403", description = "Email address has not been verified")
+    })
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        User user = userService.authenticate(request.getEmail(), request.getPassword());
+        String token = jwtService.generateToken(user.getEmail());
+        return ResponseEntity.ok(LoginResponse.of(token, jwtService.getExpirationMillis(), user));
     }
 
 }

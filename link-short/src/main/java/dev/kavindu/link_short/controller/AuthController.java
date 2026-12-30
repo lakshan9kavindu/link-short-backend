@@ -1,10 +1,13 @@
 package dev.kavindu.link_short.controller;
 
+import dev.kavindu.link_short.dto.MessageResponse;
 import dev.kavindu.link_short.dto.RegisterRequest;
 import dev.kavindu.link_short.dto.RegisterResponse;
 import dev.kavindu.link_short.entity.User;
 import dev.kavindu.link_short.service.UserService;
+import dev.kavindu.link_short.service.VerificationTokenService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -15,9 +18,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -27,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final UserService userService;
+    private final VerificationTokenService verificationTokenService;
 
     @Operation(
             summary = "Register a new user",
@@ -48,6 +54,29 @@ public class AuthController {
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
         User user = userService.register(request.getEmail(), request.getPassword(), request.getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(RegisterResponse.from(user));
+    }
+
+    @Operation(
+            summary = "Verify email address",
+            description = "Validates the verification token, marks it as used and verifies the user's email address."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Email verified successfully",
+                    content = @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = MessageResponse.class)
+                    )
+            ),
+            @ApiResponse(responseCode = "400", description = "Missing, invalid, already used or expired verification token")
+    })
+    @GetMapping("/verify")
+    public ResponseEntity<MessageResponse> verifyEmail(
+            @Parameter(description = "Verification token sent to the user's email", required = true)
+            @RequestParam String token) {
+        verificationTokenService.verifyToken(token);
+        return ResponseEntity.ok(new MessageResponse("Email verified successfully"));
     }
 
 }

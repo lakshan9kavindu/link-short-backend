@@ -1,3 +1,55 @@
+# Load the backend-root .env file (one level above this Maven module).
+# Real OS environment variables still take precedence over .env values.
+springdotenv:
+  directory: ..
+
 spring:
   application:
-    name: link-short
+    name: link-short-backend
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/link_shortener?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
+    username: ${SPRING_DATASOURCE_USERNAME:link_short_user}
+    password: ${SPRING_DATASOURCE_PASSWORD:your_secure_password}
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER_CLASS_NAME:com.mysql.cj.jdbc.Driver}
+
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+    show-sql: ${SPRING_JPA_SHOW_SQL:true}
+    properties:
+      hibernate:
+        dialect: ${SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT:org.hibernate.dialect.MySQLDialect}
+
+  mail:
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE:false}
+    from: ${SPRING_MAIL_FROM:noreply@yourdomain.com}
+
+  web:
+    cors:
+      allowed-origins: ${SPRING_WEB_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+server:
+  port: ${SERVER_PORT:8080}
+
+jwt:
+  secret: ${JWT_SECRET:your-very-long-secret-key-at-least-256-bits}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+verification:
+  token:
+    expiration: ${VERIFICATION_TOKEN_EXPIRATION:86400000}
+
+password:
+  reset:
+    token:
+      expiration: ${PASSWORD_RESET_TOKEN_EXPIRATION:3600000}

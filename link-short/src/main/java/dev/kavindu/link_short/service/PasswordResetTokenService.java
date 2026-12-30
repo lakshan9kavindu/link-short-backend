@@ -4,7 +4,9 @@ import dev.kavindu.link_short.entity.PasswordResetToken;
 import dev.kavindu.link_short.entity.User;
 import dev.kavindu.link_short.exception.InvalidPasswordResetTokenException;
 import dev.kavindu.link_short.repository.PasswordResetTokenRepository;
+import dev.kavindu.link_short.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,12 +18,18 @@ import java.util.UUID;
 public class PasswordResetTokenService {
 
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
     private final long expirationMillis;
 
     public PasswordResetTokenService(
             PasswordResetTokenRepository passwordResetTokenRepository,
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
             @Value("${password.reset.token.expiration:3600000}") long expirationMillis) {
         this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
         this.expirationMillis = expirationMillis;
     }
 
@@ -58,6 +66,20 @@ public class PasswordResetTokenService {
         }
 
         return passwordResetToken;
+    }
+
+    @Transactional
+    public User resetPassword(String token, String newPassword) {
+        PasswordResetToken passwordResetToken = validateToken(token);
+
+        User user = passwordResetToken.getUser();
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+
+        passwordResetToken.setUsed(true);
+        passwordResetTokenRepository.save(passwordResetToken);
+
+        return user;
     }
 
 }

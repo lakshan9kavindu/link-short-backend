@@ -46,7 +46,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(EmailSendingException.class)
     public ResponseEntity<Map<String, Object>> handleEmailSending(EmailSendingException ex) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("message", "Failed to send verification email. Please try again later."));
+                .body(Map.of("message", ex.getMessage() + ". Please try again later."));
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)

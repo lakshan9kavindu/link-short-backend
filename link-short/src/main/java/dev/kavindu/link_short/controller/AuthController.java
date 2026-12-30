@@ -1,5 +1,6 @@
 package dev.kavindu.link_short.controller;
 
+import dev.kavindu.link_short.dto.ForgotPasswordRequest;
 import dev.kavindu.link_short.dto.LoginRequest;
 import dev.kavindu.link_short.dto.LoginResponse;
 import dev.kavindu.link_short.dto.MessageResponse;
@@ -105,6 +106,30 @@ public class AuthController {
         User user = userService.authenticate(request.getEmail(), request.getPassword());
         String token = jwtService.generateToken(user.getEmail());
         return ResponseEntity.ok(LoginResponse.of(token, jwtService.getExpirationMillis(), user));
+    }
+
+    @Operation(
+            summary = "Request a password reset",
+            description = "Sends a password reset link to the given email address if an account exists. "
+                    + "Always returns the same response so account existence is not revealed."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Reset request processed",
+                    content = @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = MessageResponse.class)
+                    )
+            ),
+            @ApiResponse(responseCode = "400", description = "Invalid request body or validation failed"),
+            @ApiResponse(responseCode = "500", description = "Failed to send the password reset email")
+    })
+    @PostMapping("/forgot-password")
+    public ResponseEntity<MessageResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        userService.requestPasswordReset(request.getEmail());
+        return ResponseEntity.ok(new MessageResponse(
+                "If an account with that email exists, a password reset link has been sent"));
     }
 
 }

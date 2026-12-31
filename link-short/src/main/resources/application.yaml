@@ -56,3 +56,4 @@ password:
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  base-url: ${APP_BASE_URL:http://localhost:8080}

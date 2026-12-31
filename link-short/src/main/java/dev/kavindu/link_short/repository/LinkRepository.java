@@ -16,4 +16,6 @@ public interface LinkRepository extends JpaRepository<Link, Long> {
 
     List<Link> findByUserIdOrderByCreatedAtDesc(Long userId);
 
+    Optional<Link> findByIdAndUserId(Long id, Long userId);
+
 }

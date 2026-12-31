@@ -1,9 +1,11 @@
 package dev.kavindu.link_short.service;
 
 import dev.kavindu.link_short.entity.Link;
+import dev.kavindu.link_short.entity.LinkClick;
 import dev.kavindu.link_short.entity.User;
 import dev.kavindu.link_short.exception.InvalidUrlException;
 import dev.kavindu.link_short.exception.LinkNotFoundException;
+import dev.kavindu.link_short.repository.LinkClickRepository;
 import dev.kavindu.link_short.repository.LinkRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,6 +17,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -24,15 +27,20 @@ public class LinkService {
     private static final int SHORT_CODE_LENGTH = 7;
     private static final int MAX_CODE_ATTEMPTS = 5;
     private static final int MAX_URL_LENGTH = 2048;
+    private static final int MAX_USER_AGENT_LENGTH = 512;
+    private static final Pattern SHORT_CODE_PATTERN = Pattern.compile("^[A-Za-z0-9]{7}$");
 
     private final LinkRepository linkRepository;
+    private final LinkClickRepository linkClickRepository;
     private final String baseUrl;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public LinkService(
             LinkRepository linkRepository,
+            LinkClickRepository linkClickRepository,
             @Value("${app.base-url:http://localhost:8080}") String baseUrl) {
         this.linkRepository = linkRepository;
+        this.linkClickRepository = linkClickRepository;
         this.baseUrl = baseUrl.endsWith("/")
                 ? baseUrl.substring(0, baseUrl.length() - 1)
                 : baseUrl;
@@ -91,8 +99,43 @@ public class LinkService {
         linkRepository.delete(link);
     }
 
+    /**
+     * Resolves a short code to its destination URL and records the click atomically.
+     * The click count is incremented in the database so concurrent visits cannot lose updates.
+     */
+    @Transactional
+    public String resolveShortCodeAndRecordClick(String shortCode, String ipAddress, String userAgent) {
+        if (shortCode == null || !SHORT_CODE_PATTERN.matcher(shortCode).matches()) {
+            throw new LinkNotFoundException("Link not found");
+        }
+
+        Link link = linkRepository.findByShortCode(shortCode)
+                .orElseThrow(() -> new LinkNotFoundException("Link not found"));
+
+        int updated = linkRepository.incrementClickCount(link.getId());
+        if (updated == 0) {
+            throw new LinkNotFoundException("Link not found");
+        }
+
+        LinkClick click = LinkClick.builder()
+                .link(link)
+                .ipAddress(ipAddress)
+                .userAgent(truncate(userAgent, MAX_USER_AGENT_LENGTH))
+                .build();
+        linkClickRepository.save(click);
+
+        return link.getLongUrl();
+    }
+
     public String buildShortUrl(String shortCode) {
         return baseUrl + "/" + shortCode;
+    }
+
+    private String truncate(String value, int maxLength) {
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        return value.length() > maxLength ? value.substring(0, maxLength) : value;
     }
 
     private String generateUniqueShortCode() {

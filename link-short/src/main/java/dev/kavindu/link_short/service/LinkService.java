@@ -8,10 +8,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.security.SecureRandom;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -63,6 +65,14 @@ public class LinkService {
         }
 
         throw new IllegalStateException("Could not generate a unique short code. Please try again.");
+    }
+
+    @Transactional(readOnly = true)
+    public List<Link> getLinksForUser(User user) {
+        if (user == null) {
+            throw new IllegalArgumentException("User is required to list links");
+        }
+        return linkRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
     }
 
     public String buildShortUrl(String shortCode) {

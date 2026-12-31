@@ -2,6 +2,9 @@ package dev.kavindu.link_short.repository;
 
 import dev.kavindu.link_short.entity.Link;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -17,5 +20,9 @@ public interface LinkRepository extends JpaRepository<Link, Long> {
     List<Link> findByUserIdOrderByCreatedAtDesc(Long userId);
 
     Optional<Link> findByIdAndUserId(Long id, Long userId);
+
+    @Modifying
+    @Query("UPDATE Link l SET l.clickCount = l.clickCount + 1 WHERE l.id = :id")
+    int incrementClickCount(@Param("id") Long id);
 
 }

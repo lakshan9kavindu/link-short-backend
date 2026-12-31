@@ -1,5 +1,6 @@
 package dev.kavindu.link_short.service;
 
+import dev.kavindu.link_short.entity.PasswordResetToken;
 import dev.kavindu.link_short.entity.User;
 import dev.kavindu.link_short.entity.VerificationToken;
 import dev.kavindu.link_short.exception.EmailAlreadyExistsException;
@@ -20,6 +21,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final VerificationTokenService verificationTokenService;
+    private final PasswordResetTokenService passwordResetTokenService;
     private final EmailService emailService;
 
     @Transactional
@@ -60,6 +62,20 @@ public class UserService {
         }
 
         return user;
+    }
+
+    /**
+     * Generates a password reset token and emails a reset link when the account exists.
+     * Unknown emails are silently ignored so the response does not reveal whether an account exists.
+     */
+    @Transactional
+    public void requestPasswordReset(String email) {
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+
+        userRepository.findByEmail(normalizedEmail).ifPresent(user -> {
+            PasswordResetToken resetToken = passwordResetTokenService.generateToken(user);
+            emailService.sendPasswordResetEmail(user.getEmail(), user.getName(), resetToken.getToken());
+        });
     }
 
 }

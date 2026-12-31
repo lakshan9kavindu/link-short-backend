@@ -1,12 +1,15 @@
 package dev.kavindu.link_short.controller;
 
+import dev.kavindu.link_short.dto.ForgotPasswordRequest;
 import dev.kavindu.link_short.dto.LoginRequest;
 import dev.kavindu.link_short.dto.LoginResponse;
 import dev.kavindu.link_short.dto.MessageResponse;
 import dev.kavindu.link_short.dto.RegisterRequest;
 import dev.kavindu.link_short.dto.RegisterResponse;
+import dev.kavindu.link_short.dto.ResetPasswordRequest;
 import dev.kavindu.link_short.entity.User;
 import dev.kavindu.link_short.service.JwtService;
+import dev.kavindu.link_short.service.PasswordResetTokenService;
 import dev.kavindu.link_short.service.UserService;
 import dev.kavindu.link_short.service.VerificationTokenService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,6 +39,7 @@ public class AuthController {
 
     private final UserService userService;
     private final VerificationTokenService verificationTokenService;
+    private final PasswordResetTokenService passwordResetTokenService;
     private final JwtService jwtService;
 
     @Operation(
@@ -105,6 +109,52 @@ public class AuthController {
         User user = userService.authenticate(request.getEmail(), request.getPassword());
         String token = jwtService.generateToken(user.getEmail());
         return ResponseEntity.ok(LoginResponse.of(token, jwtService.getExpirationMillis(), user));
+    }
+
+    @Operation(
+            summary = "Request a password reset",
+            description = "Sends a password reset link to the given email address if an account exists. "
+                    + "Always returns the same response so account existence is not revealed."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Reset request processed",
+                    content = @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = MessageResponse.class)
+                    )
+            ),
+            @ApiResponse(responseCode = "400", description = "Invalid request body or validation failed"),
+            @ApiResponse(responseCode = "500", description = "Failed to send the password reset email")
+    })
+    @PostMapping("/forgot-password")
+    public ResponseEntity<MessageResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        userService.requestPasswordReset(request.getEmail());
+        return ResponseEntity.ok(new MessageResponse(
+                "If an account with that email exists, a password reset link has been sent"));
+    }
+
+    @Operation(
+            summary = "Reset password using a reset token",
+            description = "Validates the password reset token, updates the user's password with a BCrypt hash "
+                    + "and marks the token as used."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Password reset successfully",
+                    content = @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = MessageResponse.class)
+                    )
+            ),
+            @ApiResponse(responseCode = "400", description = "Invalid request body, validation failed, or missing/invalid/used/expired reset token")
+    })
+    @PostMapping("/reset-password")
+    public ResponseEntity<MessageResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetTokenService.resetPassword(request.getToken(), request.getNewPassword());
+        return ResponseEntity.ok(new MessageResponse("Password reset successfully"));
     }
 
 }

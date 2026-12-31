@@ -3,6 +3,7 @@ package dev.kavindu.link_short.service;
 import dev.kavindu.link_short.entity.Link;
 import dev.kavindu.link_short.entity.User;
 import dev.kavindu.link_short.exception.InvalidUrlException;
+import dev.kavindu.link_short.exception.LinkNotFoundException;
 import dev.kavindu.link_short.repository.LinkRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -73,6 +74,21 @@ public class LinkService {
             throw new IllegalArgumentException("User is required to list links");
         }
         return linkRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
+    }
+
+    @Transactional
+    public void deleteLink(User user, Long linkId) {
+        if (user == null) {
+            throw new IllegalArgumentException("User is required to delete a link");
+        }
+        if (linkId == null) {
+            throw new LinkNotFoundException("Link not found");
+        }
+
+        Link link = linkRepository.findByIdAndUserId(linkId, user.getId())
+                .orElseThrow(() -> new LinkNotFoundException("Link not found"));
+
+        linkRepository.delete(link);
     }
 
     public String buildShortUrl(String shortCode) {

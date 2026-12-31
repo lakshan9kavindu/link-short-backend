@@ -38,6 +38,12 @@ public class GlobalExceptionHandler {
                 .body(Map.of("message", "Unauthorized"));
     }
 
+    @ExceptionHandler(LinkNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleLinkNotFound(LinkNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", ex.getMessage()));
+    }
+
     @ExceptionHandler(InvalidUrlException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidUrl(InvalidUrlException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)

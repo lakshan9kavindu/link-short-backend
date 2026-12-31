@@ -64,6 +64,14 @@ public class UserService {
         return user;
     }
 
+    @Transactional(readOnly = true)
+    public User getByEmail(String email) {
+        String normalizedEmail = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+        return userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new org.springframework.security.core.userdetails.UsernameNotFoundException(
+                        "Authenticated user not found"));
+    }
+
     /**
      * Generates a password reset token and emails a reset link when the account exists.
      * Unknown emails are silently ignored so the response does not reveal whether an account exists.

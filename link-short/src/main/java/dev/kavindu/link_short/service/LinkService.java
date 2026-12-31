@@ -1,0 +1,120 @@
+package dev.kavindu.link_short.service;
+
+import dev.kavindu.link_short.entity.Link;
+import dev.kavindu.link_short.entity.User;
+import dev.kavindu.link_short.exception.InvalidUrlException;
+import dev.kavindu.link_short.repository.LinkRepository;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.security.SecureRandom;
+
+@Slf4j
+@Service
+public class LinkService {
+
+    private static final String BASE62_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    private static final int SHORT_CODE_LENGTH = 7;
+    private static final int MAX_CODE_ATTEMPTS = 5;
+    private static final int MAX_URL_LENGTH = 2048;
+
+    private final LinkRepository linkRepository;
+    private final String baseUrl;
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public LinkService(
+            LinkRepository linkRepository,
+            @Value("${app.base-url:http://localhost:8080}") String baseUrl) {
+        this.linkRepository = linkRepository;
+        this.baseUrl = baseUrl.endsWith("/")
+                ? baseUrl.substring(0, baseUrl.length() - 1)
+                : baseUrl;
+    }
+
+    /**
+     * Validates the long URL, generates a unique random 7-character Base62 short code
+     * and saves the link owned by the given user. The save runs in its own repository
+     * transaction so a rare unique-constraint race can be retried safely.
+     */
+    public Link createLink(User user, String longUrl) {
+        if (user == null) {
+            throw new IllegalArgumentException("User is required to create a link");
+        }
+
+        String normalizedUrl = validateAndNormalizeUrl(longUrl);
+
+        for (int attempt = 1; attempt <= MAX_CODE_ATTEMPTS; attempt++) {
+            String shortCode = generateUniqueShortCode();
+            Link link = Link.builder()
+                    .shortCode(shortCode)
+                    .longUrl(normalizedUrl)
+                    .user(user)
+                    .build();
+
+            try {
+                return linkRepository.saveAndFlush(link);
+            } catch (DataIntegrityViolationException ex) {
+                log.warn("Short code collision for code {} (attempt {}/{})", shortCode, attempt, MAX_CODE_ATTEMPTS);
+            }
+        }
+
+        throw new IllegalStateException("Could not generate a unique short code. Please try again.");
+    }
+
+    public String buildShortUrl(String shortCode) {
+        return baseUrl + "/" + shortCode;
+    }
+
+    private String generateUniqueShortCode() {
+        for (int attempts = 0; attempts < MAX_CODE_ATTEMPTS; attempts++) {
+            String shortCode = generateShortCode();
+            if (!linkRepository.existsByShortCode(shortCode)) {
+                return shortCode;
+            }
+        }
+        throw new IllegalStateException("Could not generate a unique short code. Please try again.");
+    }
+
+    private String generateShortCode() {
+        StringBuilder code = new StringBuilder(SHORT_CODE_LENGTH);
+        for (int i = 0; i < SHORT_CODE_LENGTH; i++) {
+            code.append(BASE62_ALPHABET.charAt(secureRandom.nextInt(BASE62_ALPHABET.length())));
+        }
+        return code.toString();
+    }
+
+    private String validateAndNormalizeUrl(String longUrl) {
+        if (longUrl == null || longUrl.isBlank()) {
+            throw new InvalidUrlException("URL is required");
+        }
+
+        String trimmed = longUrl.trim();
+        if (trimmed.length() > MAX_URL_LENGTH) {
+            throw new InvalidUrlException("URL must not exceed " + MAX_URL_LENGTH + " characters");
+        }
+
+        URI uri;
+        try {
+            uri = new URI(trimmed);
+        } catch (URISyntaxException ex) {
+            throw new InvalidUrlException("Invalid URL format");
+        }
+
+        String scheme = uri.getScheme();
+        if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
+            throw new InvalidUrlException("URL must start with http:// or https://");
+        }
+
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            throw new InvalidUrlException("URL must include a valid host");
+        }
+
+        return trimmed;
+    }
+
+}
